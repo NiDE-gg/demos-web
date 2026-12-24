@@ -53,9 +53,8 @@ The footer displays the commit the site currently runs, linked to the matching c
 `getAppVersion()` (`includes/version.php`) resolves it from, in order:
 
 1. the `APP_COMMIT` (or `GIT_COMMIT`) environment variable,
-2. the `main` ref of the bare repository Plesk deploys from (`<vhost>/git/demos-web`, next to the site),
-3. a `VERSION` file at the project root containing the commit hash,
-4. the local `.git` directory (loose refs, packed refs, detached HEAD and worktrees).
+2. a `VERSION` file at the project root containing the commit hash,
+3. the local `.git` directory (loose refs, packed refs, detached HEAD and worktrees).
 
 If a deployment ships without `.git`, write the hash at deploy time, e.g.
 `git rev-parse HEAD > VERSION`. When nothing resolves, the version line is simply omitted.
@@ -65,14 +64,20 @@ If a deployment ships without `.git`, write the hash at deploy time, e.g.
 Production is deployed by the Plesk Git extension (automatic mode, branch `main`) into
 `<vhost>/demos.nide.gg`. Plesk copies the files without `.git` and keeps its own bare repository
 in `<vhost>/git/demos-web` (no `.git` suffix). Post-deployment actions run in the deployment
-directory as the subscription user (`$HOME` is the vhost), in a chroot without `git` or `php`.
+directory as the subscription user, in a chroot whose root is the vhost, without `git` or `php`.
 
 - **No `composer install` step.** The site has no runtime Composer dependencies (`require` only
   pins the PHP version) and never loads `vendor/autoload.php`; Composer is only used by CI.
-- **The footer needs no post-deployment action.** The site reads the deployed commit from Plesk's bare
-  repository. A post-deployment action used to write `VERSION` with `git`, but the subscription's shell has
-  had no `git` since 2026-11-08, so that file still names a commit of 2026-11-03. It can be deleted, with
-  the action.
+- **`VERSION` is written by this post-deployment action**, so the footer shows the deployed commit:
+
+```sh
+cp /git/demos-web/refs/heads/main /demos.nide.gg/VERSION
+```
+
+It copies the `main` ref of Plesk's bare repository. It must not call `git`: the shell has had none since
+2026-11-08, and the former `git rev-parse` action left the footer on a commit of 2026-11-03. The site cannot
+read that repository itself (tried in #56: PHP has no access to it). Plesk only shows an action's output when
+it fails.
 
 ## Demo filename convention
 

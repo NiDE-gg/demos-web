@@ -5,13 +5,9 @@
  *
  * Lookup order (first match wins):
  *   1. APP_COMMIT / GIT_COMMIT environment variable (set by the deploy pipeline).
- *   2. The bare repository Plesk deploys from, next to the site ("main" ref).
- *   3. A VERSION file at the project root (written by a deploy that ships no .git).
- *   4. The local .git directory (plain checkout, worktree or packed refs).
+ *   2. A VERSION file at the project root (written by a deploy that ships no .git).
+ *   3. The local .git directory (plain checkout, worktree or packed refs).
  */
-
-/** Plesk keeps its copy of the repository in <vhost>/git/demos-web. */
-const PLESK_BARE_REPOSITORY = 'git/demos-web';
 
 /**
  * @return array{full: string, short: string}|null
@@ -27,7 +23,6 @@ function getAppVersion(): ?array
 
     $root = defined('ROOT') ? ROOT : dirname(__DIR__) . '/';
     $commit = resolveCommitFromEnvironment()
-        ?? resolveCommitFromRef(dirname($root) . '/' . PLESK_BARE_REPOSITORY, 'refs/heads/main')
         ?? resolveCommitFromVersionFile($root . 'VERSION')
         ?? resolveCommitFromGit($root . '.git');
 
@@ -98,31 +93,26 @@ function resolveCommitFromGit(string $gitPath): ?string
         return null;
     }
 
-    return resolveCommitFromRef($gitPath, $matches[1]);
-}
+    $ref = $matches[1];
+    $refFile = $gitPath . '/' . $ref;
 
-function resolveCommitFromRef(string $gitDir, string $ref): ?string
-{
-    $refFile = $gitDir . '/' . $ref;
-
-    // "@": outside the vhost, open_basedir makes is_file() warn.
-    if (@is_file($refFile)) {
-        $hash = trim((string) @file_get_contents($refFile));
+    if (is_file($refFile)) {
+        $hash = trim((string) file_get_contents($refFile));
         if (isCommitHash($hash)) {
             return strtolower($hash);
         }
     }
 
-    return resolveCommitFromPackedRefs($gitDir . '/packed-refs', $ref);
+    return resolveCommitFromPackedRefs($gitPath . '/packed-refs', $ref);
 }
 
 function resolveCommitFromPackedRefs(string $packedRefsPath, string $ref): ?string
 {
-    if (!@is_file($packedRefsPath)) {
+    if (!is_file($packedRefsPath)) {
         return null;
     }
 
-    $lines = @file($packedRefsPath, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+    $lines = file($packedRefsPath, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
     if ($lines === false) {
         return null;
     }

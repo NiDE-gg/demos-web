@@ -92,6 +92,23 @@ class AppVersionTest extends TestCase
         $this->assertNull(resolveCommitFromVersionFile($this->tmpDir . '/VERSION'));
     }
 
+    public function testReadsMainFromABareRepository(): void
+    {
+        $loose = str_repeat('ab', 20);
+        $packed = str_repeat('cd', 20);
+
+        // HEAD of the bare repository may name another branch: it is not used.
+        file_put_contents($this->tmpDir . '/HEAD', "ref: refs/heads/master\n");
+        file_put_contents($this->tmpDir . '/packed-refs', $packed . " refs/heads/main\n");
+        $this->assertSame($packed, resolveCommitFromRef($this->tmpDir, 'refs/heads/main'));
+
+        // A loose ref is newer than the packed one.
+        file_put_contents($this->tmpDir . '/refs/heads/main', $loose . "\n");
+        $this->assertSame($loose, resolveCommitFromRef($this->tmpDir, 'refs/heads/main'));
+
+        $this->assertNull(resolveCommitFromRef($this->tmpDir . '/missing', 'refs/heads/main'));
+    }
+
     public function testVersionFileIsValidated(): void
     {
         $path = $this->tmpDir . '/VERSION';
